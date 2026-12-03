@@ -1,6 +1,6 @@
 /* Service worker « Mes dépenses » : réseau d'abord, cache en secours (hors ligne).
    Pense à changer CACHE à chaque nouvelle version. */
-const CACHE = 'depenses-v6';
+const CACHE = 'depenses-v7';
 const FICHIERS = [
   './', './index.html', './manifest.json',
   './icon-192.png', './icon-512.png',

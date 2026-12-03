@@ -452,6 +452,7 @@ body.dark .toast button{color:var(--accent)}
       <input type="file" id="import-input" accept=".json,.csv,application/json,text/csv" style="display:none">
       <button class="btn danger" id="b-reset">🗑 Tout effacer</button>
       <div class="hint" id="data-statut"></div>
+      <a class="btn" href="recuperation.html" style="display:block;text-decoration:none">🛟 Diagnostic / récupération des données</a>
     </div>
 
     <div class="card">
@@ -1718,7 +1719,7 @@ $('#banner-export').onclick = exporterJSON;
 $('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
 
 /* ---------- Version ---------- */
-var APP_VERSION = '4.2 · 03.12.2026';
+var APP_VERSION = '4.3 · 03.12.2026';
 function majVersion() {
   var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var el = $('#ver-info');
