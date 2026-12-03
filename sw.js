@@ -1,47 +1,26 @@
-const CACHE_NAME = 'mes-depenses-v8';
-const FICHIERS_A_METTRE_EN_CACHE = [
-  './',
-  './index.html',
-  './manifest.json'
-];
+const CACHE = 'depenses-v4';
+const FICHIERS = ['./', './index.html', './manifest.json'];
 
-self.addEventListener('install', function (event) {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(FICHIERS_A_METTRE_EN_CACHE);
-    })
-  );
+self.addEventListener('install', function (e) {
   self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS); }).catch(function () {}));
 });
 
-self.addEventListener('activate', function (event) {
-  event.waitUntil(
-    caches.keys().then(function (cles) {
-      return Promise.all(
-        cles
-          .filter(function (cle) { return cle !== CACHE_NAME; })
-          .map(function (cle) { return caches.delete(cle); })
-      );
-    })
+self.addEventListener('activate', function (e) {
+  e.waitUntil(
+    caches.keys()
+      .then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); })
+      .then(function () { return self.clients.claim(); })
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', function (event) {
-  if (event.request.method !== 'GET') return;
-
-  const url = new URL(event.request.url);
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(event.request).then(function (reponseCache) {
-        return reponseCache || fetch(event.request).then(function (reponseReseau) {
-          const copie = reponseReseau.clone();
-          caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(event.request, copie);
-          });
-          return reponseReseau;
-        });
-      })
-    );
-  }
+self.addEventListener('fetch', function (e) {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(e.request).then(function (rep) {
+      var copie = rep.clone();
+      caches.open(CACHE).then(function (c) { c.put(e.request, copie); });
+      return rep;
+    }).catch(function () { return caches.match(e.request).then(function (r) { return r || caches.match('./index.html'); }); })
+  );
 });
