@@ -278,6 +278,16 @@ input[type=color]{width:38px;height:32px;padding:2px;border-radius:9px;border:1p
 #wiz-prev{background:var(--surface-muted);color:var(--text);padding:14px 20px}
 #wiz-next{flex:1;background:var(--accent);color:var(--accent-text)}
 
+/* Suggestions de budget */
+.sug{margin:-2px 0 8px;font-size:12.5px}
+.sug:empty{display:none}
+.sug-l{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-muted)}
+.sug-l b{color:var(--text)}
+.sug-l button{border:none;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:800;background:var(--accent-badge-bg);color:var(--accent-badge-text);flex-shrink:0}
+.sug-l em{font-style:normal;color:var(--accent);font-weight:700}
+.sug-c{margin-top:3px;font-size:12px;font-weight:600;color:var(--text-muted)}
+.sug-c.warn{color:var(--warn)}.sug-c.ok{color:var(--accent)}
+
 /* Mise à jour disponible */
 .majbar{position:fixed;left:12px;right:12px;bottom:calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));z-index:150;max-width:616px;margin:0 auto;background:var(--accent);color:var(--accent-text);border-radius:18px;padding:14px;box-shadow:var(--shadow-float);display:none;font-size:14px;font-weight:600}
 .majbar.on{display:block}
@@ -435,8 +445,20 @@ body.dark .toast button{color:var(--accent)}
 
     <div class="sub" data-sub="budgets">
     <div class="card">
+      <h2>Suggestions</h2>
+      <div class="seg" id="niv-seg">
+        <button data-v="realiste">🎯 Réaliste</button>
+        <button data-v="ambitieux">🚀 Ambitieux</button>
+      </div>
+      <p class="hint" id="sug-info"></p>
+      <button class="btn accent" id="b-sug-all" style="display:none">✨ Appliquer toutes les suggestions</button>
+      <p class="hint"><b>Réaliste</b> : ce que tu dépenses d’habitude. <b>Ambitieux</b> : environ 10 % de moins sur les dépenses variables. Les charges fixes (loyer, récurrentes) restent identiques.</p>
+    </div>
+
+    <div class="card">
       <h2>Budgets mensuels</h2>
       <div class="set-row"><b>Budget global</b><input type="number" id="b-global" data-b="global" min="0" step="10" inputmode="decimal" placeholder="—"></div>
+      <div class="sug" data-sug="global"></div>
       <div id="b-cats"></div>
       <p class="hint">Les barres passent à l’orange à 80 % et au rouge au-delà du budget.</p>
     </div>
@@ -633,7 +655,7 @@ var MOTS_CLES = {
 };
 var JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 
-var K = { dep: 'depenses', acc: 'couleurAccent', modeOld: 'modeSombre', theme: 'themeMode', bud: 'budgets', rec: 'recurrentes', exp: 'derniereSauvegardeFichier', rappel: 'rappelReporteJusqua', per: 'periodesMois', bilan: 'bilanMode', bilanVu: 'bilanVuLe', sous: 'reglagesSousOnglet', cfg: 'salaireConfig', cfgAsk: 'salaireDemande' };
+var K = { dep: 'depenses', acc: 'couleurAccent', modeOld: 'modeSombre', theme: 'themeMode', bud: 'budgets', rec: 'recurrentes', exp: 'derniereSauvegardeFichier', rappel: 'rappelReporteJusqua', per: 'periodesMois', bilan: 'bilanMode', bilanVu: 'bilanVuLe', sous: 'reglagesSousOnglet', cfg: 'salaireConfig', cfgAsk: 'salaireDemande', niv: 'budgetNiveau' };
 var SEPT_JOURS = 7 * 24 * 3600 * 1000;
 
 /* ---------- Utilitaires ---------- */
@@ -1029,8 +1051,9 @@ function renderHisto() {
 function renderBudgetsInputs() {
   $('#b-global').value = budgets.global > 0 ? budgets.global : '';
   $('#b-cats').innerHTML = CATS.map(function (c) {
-    return '<div class="set-row"><span>' + c.i + ' ' + esc(c.n) + '</span><input type="number" data-b="' + esc(c.n) + '" min="0" step="10" inputmode="decimal" placeholder="—" value="' + (budgets[c.n] > 0 ? budgets[c.n] : '') + '"></div>';
+    return '<div class="set-row"><span>' + c.i + ' ' + esc(c.n) + '</span><input type="number" data-b="' + esc(c.n) + '" min="0" step="10" inputmode="decimal" placeholder="—" value="' + (budgets[c.n] > 0 ? budgets[c.n] : '') + '"></div><div class="sug" data-sug="' + esc(c.n) + '"></div>';
   }).join('');
+  majSuggestions();
 }
 function renderRec() {
   var el = $('#rec-liste');
@@ -1614,7 +1637,7 @@ document.addEventListener('change', function (e) {
   if (!k) return;
   var v = parseFloat(e.target.value);
   if (v > 0) budgets[k] = v; else delete budgets[k];
-  sauverBud(); renderHero(); renderCatsHome(); renderStats();
+  sauverBud(); renderHero(); renderCatsHome(); renderStats(); majSuggestions();
 });
 
 /* ---------- Export / Import ---------- */
@@ -1766,8 +1789,71 @@ function majBanniere() {
 $('#banner-export').onclick = exporterJSON;
 $('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
 
+/* ---------- Suggestions de budget ---------- */
+var niveauBud = lire(K.niv, 'realiste'); if (niveauBud !== 'ambitieux') niveauBud = 'realiste';
+function medianne(a) { if (!a.length) return 0; var t = a.slice().sort(function (x, y) { return x - y; }), m = Math.floor(t.length / 2); return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; }
+/* Jusqu'à 3 mois budgétaires terminés (avant le mois en cours) contenant des dépenses */
+function moisTermines() {
+  var out = [];
+  for (var i = 1; i <= 12 && out.length < 3; i++) { var m = decalerMois(moisCourant, -i), it = duMois(m); if (it.length) out.push({ m: m, items: it }); }
+  return out;
+}
+function suggerer(cat, mois) {
+  var tot = [], fixes = [], varis = [];
+  mois.forEach(function (x) {
+    var f = 0, v = 0;
+    x.items.forEach(function (d) { if (cat && d.categorie !== cat) return; if (estFixe(d)) f += d.montant; else v += d.montant; });
+    fixes.push(f); varis.push(v); tot.push(f + v);
+  });
+  var f = medianne(fixes), v = medianne(varis), base = medianne(tot);
+  if (base < 5) return null;
+  var r = Math.ceil((f + v) / 10) * 10;
+  var a = Math.min(r, Math.max(10, Math.round((f + v * 0.9) / 10) * 10));
+  return { tot: tot, base: base, realiste: r, ambitieux: a };
+}
+function fmt0(n) { return Number(n).toLocaleString('de-CH', { maximumFractionDigits: 0 }); }
+function majSuggestions() {
+  var info = $('#sug-info'), btn = $('#b-sug-all'); if (!info) return;
+  $$('#niv-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === niveauBud); });
+  $$('.sug').forEach(function (el) { el.innerHTML = ''; });
+  var mois = moisTermines();
+  if (mois.length < 2) {
+    info.textContent = 'Pas encore assez d’historique : il faut au moins 2 mois terminés avec des dépenses (tu en as ' + mois.length + '). Les suggestions apparaîtront toutes seules.';
+    btn.style.display = 'none'; return;
+  }
+  info.textContent = 'Basé sur tes ' + mois.length + ' derniers mois terminés (' + mois.slice().reverse().map(function (x) { return nomMois(x.m, true); }).join(', ') + ') : médiane des mois, charges fixes comptées une fois.';
+  btn.style.display = 'block';
+  var lib = niveauBud === 'ambitieux' ? 'Ambitieux' : 'Réaliste';
+  $$('.sug').forEach(function (el) {
+    var k = el.dataset.sug, s = suggerer(k === 'global' ? null : k, mois); if (!s) return;
+    var val = s[niveauBud], cur = budgets[k] > 0 ? budgets[k] : 0, n = s.tot.length;
+    var h = '<div class="sug-l"><span>💡 ' + lib + ' : <b>' + fmt0(val) + ' CHF</b> <small>(habituel : ' + fmt0(s.base) + ')</small></span>' +
+      (cur === val ? '<em>✓ appliqué</em>' : '<button data-apply="' + esc(k) + '" data-val="' + val + '">Appliquer</button>') + '</div>';
+    if (cur > 0 && cur === val && niveauBud === 'ambitieux' && s.realiste > val) {
+      h += '<div class="sug-c ok">🚀 Défi : environ ' + fmt0(s.realiste - val) + ' CHF de moins que d’habitude, soit ' + fmt0(val) + ' CHF.</div>';
+    } else if (cur > 0 && cur !== val && n >= 2) {
+      var over = s.tot.filter(function (t) { return t > cur; }).length, max = Math.max.apply(null, s.tot);
+      if (over >= Math.ceil(n * 2 / 3)) h += '<div class="sug-c warn">⚠️ Dépassé ' + over + ' mois sur ' + n + ' : ton budget de ' + fmt0(cur) + ' paraît trop serré.</div>';
+      else if (max < cur * 0.7) h += '<div class="sug-c ok">🎯 Toujours bien en dessous (max ' + fmt0(max) + ') : tu peux viser plus bas.</div>';
+      else h += '<div class="sug-c ok">✓ Ton budget de ' + fmt0(cur) + ' est cohérent avec tes habitudes.</div>';
+    }
+    el.innerHTML = h;
+  });
+}
+function appliquerBudget(k, v) { var inp = $('input[data-b="' + k + '"]'); if (!inp) return; inp.value = v; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+document.addEventListener('click', function (e) { var b = e.target.closest('button[data-apply]'); if (b) appliquerBudget(b.dataset.apply, Number(b.dataset.val)); });
+$$('#niv-seg button').forEach(function (b) { b.onclick = function () { niveauBud = b.dataset.v; ecrire(K.niv, niveauBud); majSuggestions(); }; });
+$('#b-sug-all').onclick = function () {
+  var mois = moisTermines(); if (mois.length < 2) return;
+  var avant = JSON.parse(JSON.stringify(budgets)), n = 0;
+  $$('.sug').forEach(function (el) { var k = el.dataset.sug, s = suggerer(k === 'global' ? null : k, mois); if (s) { budgets[k] = s[niveauBud]; n++; } });
+  function rafraichir() { sauverBud(); renderBudgetsInputs(); renderHero(); renderCatsHome(); renderStats(); }
+  rafraichir();
+  toast(n + ' budgets appliqués (' + (niveauBud === 'ambitieux' ? 'ambitieux' : 'réaliste') + ')', 'Annuler', function () { budgets = avant; rafraichir(); });
+};
+
 /* ---------- Version ---------- */
-var APP_VERSION = '4.5 · 03.12.2026';
+var APP_VERSION = '4.6 · 03.12.2026';
 function majVersion() {
   var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var el = $('#ver-info');
