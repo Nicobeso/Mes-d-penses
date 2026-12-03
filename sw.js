@@ -1,6 +1,6 @@
 /* Service worker « Mes dépenses » : réseau d'abord, cache en secours (hors ligne).
    Pense à changer CACHE à chaque nouvelle version. */
-const CACHE = 'depenses-v7';
+const CACHE = 'depenses-v8';
 const FICHIERS = [
   './', './index.html', './manifest.json',
   './icon-192.png', './icon-512.png',
@@ -9,7 +9,6 @@ const FICHIERS = [
 ];
 
 self.addEventListener('install', function (e) {
-  self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS); }).catch(function () {}));
 });
 
@@ -32,3 +31,5 @@ self.addEventListener('fetch', function (e) {
     })
   );
 });
+
+self.addEventListener('message', function (e) { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });

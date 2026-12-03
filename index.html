@@ -278,6 +278,13 @@ input[type=color]{width:38px;height:32px;padding:2px;border-radius:9px;border:1p
 #wiz-prev{background:var(--surface-muted);color:var(--text);padding:14px 20px}
 #wiz-next{flex:1;background:var(--accent);color:var(--accent-text)}
 
+/* Mise à jour disponible */
+.majbar{position:fixed;left:12px;right:12px;bottom:calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));z-index:150;max-width:616px;margin:0 auto;background:var(--accent);color:var(--accent-text);border-radius:18px;padding:14px;box-shadow:var(--shadow-float);display:none;font-size:14px;font-weight:600}
+.majbar.on{display:block}
+.majbar-btns{display:flex;gap:8px;margin-top:10px}
+.majbar button{flex:1;border:none;border-radius:12px;padding:11px;font-weight:800;font-size:14px;background:var(--surface);color:var(--text)}
+.majbar button.alt{background:transparent;color:inherit;border:1px solid currentColor}
+
 /* Toast */
 .toast{position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--surface);padding:11px 16px;border-radius:999px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:all .2s;z-index:200;display:flex;align-items:center;gap:12px;max-width:92vw;box-shadow:var(--shadow-float)}
 .toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
@@ -575,6 +582,11 @@ body.dark .toast button{color:var(--accent)}
   </div>
 </div>
 
+<div class="majbar" id="maj-banner" role="alert">
+  <div>🆕 Une nouvelle version est prête. Tes dépenses seront sauvegardées dans un fichier juste avant la mise à jour.</div>
+  <div class="majbar-btns"><button id="maj-ok">Sauvegarder et mettre à jour</button><button class="alt" id="maj-plus-tard">Plus tard</button></div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -582,8 +594,20 @@ body.dark .toast button{color:var(--accent)}
 'use strict';
 
 /* ---------- PWA ---------- */
+var swAttente = null, swRecharge = false;
+function majDispo(sw) { swAttente = sw; var b = document.getElementById('maj-banner'); if (b) b.classList.add('on'); }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      if (reg.waiting && navigator.serviceWorker.controller) majDispo(reg.waiting);
+      reg.addEventListener('updatefound', function () {
+        var n = reg.installing; if (!n) return;
+        n.addEventListener('statechange', function () { if (n.state === 'installed' && navigator.serviceWorker.controller) majDispo(n); });
+      });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+    }).catch(function () {});
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (swRecharge) location.reload(); });
 }
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
 
@@ -1704,6 +1728,14 @@ $('#import-input').addEventListener('change', async function () {
   } catch (err) { toast('Fichier illisible : vérifie le format'); }
 });
 
+/* ---------- Mise à jour : sauvegarde automatique avant ---------- */
+$('#maj-ok').onclick = function () {
+  if (depenses.length) exporterJSON();
+  swRecharge = true;
+  setTimeout(function () { if (swAttente) swAttente.postMessage('SKIP_WAITING'); else location.reload(); }, depenses.length ? 1500 : 100);
+};
+$('#maj-plus-tard').onclick = function () { $('#maj-banner').classList.remove('on'); };
+
 /* ---------- Rappel de sauvegarde ---------- */
 function majBanniere() {
   var b = $('#banner');
@@ -1719,7 +1751,7 @@ $('#banner-export').onclick = exporterJSON;
 $('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
 
 /* ---------- Version ---------- */
-var APP_VERSION = '4.3 · 03.12.2026';
+var APP_VERSION = '4.4 · 03.12.2026';
 function majVersion() {
   var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var el = $('#ver-info');
