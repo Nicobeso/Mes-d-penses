@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" id="meta-theme-color" content="#1e6b38">
-<link rel="manifest" href="manifest.json">
 <title>Mes dépenses</title>
 <style>
 :root{
@@ -194,7 +193,7 @@ input[type=color]{width:38px;height:32px;padding:2px;border-radius:9px;border:1p
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 
 /* Pop-up dictée / scan / salaire */
-#dlg-backdrop,#sal-backdrop,#wiz-backdrop{z-index:120}
+#dlg-backdrop,#sal-backdrop,#wiz-backdrop,#cfg-backdrop{z-index:120}
 .dlg{position:fixed;left:50%;top:7vh;width:min(92vw,460px);max-height:86vh;overflow-y:auto;z-index:130;background:var(--surface);border-radius:24px;padding:18px;box-shadow:var(--shadow-float);opacity:0;pointer-events:none;transform:translateX(-50%) translateY(14px) scale(.98);transition:opacity .2s,transform .2s}
 .dlg.on{opacity:1;pointer-events:auto;transform:translateX(-50%)}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -209,7 +208,9 @@ input[type=color]{width:38px;height:32px;padding:2px;border-radius:9px;border:1p
 .dlg-tags span{background:var(--accent-badge-bg);color:var(--accent-badge-text);font-weight:700;font-size:12.5px;padding:4px 10px;border-radius:999px}
 .dlg-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
 .dlg-row button{border:none;border-radius:14px;padding:13px;font-size:15px;font-weight:700;background:var(--surface-muted);color:var(--text)}
-#sal .dlg-apercu{text-align:left;color:var(--text);line-height:1.5}
+#sal .dlg-apercu,#cfg .dlg-apercu{text-align:left;color:var(--text);line-height:1.55}
+#cfg .dlg-apercu small{display:block;color:var(--text-muted);font-size:12.5px;margin-top:2px}
+#cfg .dlg-apercu div+div{margin-top:8px}
 
 /* Wizard bilan */
 .wiz{position:fixed;left:50%;top:50%;width:min(94vw,440px);max-height:90vh;display:flex;flex-direction:column;z-index:130;background:var(--surface);border-radius:28px;box-shadow:var(--shadow-float);opacity:0;pointer-events:none;transform:translate(-50%,-46%) scale(.97);transition:opacity .22s,transform .22s;overflow:hidden}
@@ -369,10 +370,18 @@ body.dark .toast button{color:var(--accent)}
 
     <div class="sub active" data-sub="mois">
     <div class="card">
+      <h2>Salaire</h2>
+      <div class="mois-info" id="sal-info"></div>
+      <button class="btn accent" id="b-cfg-sal">💰 Régler mon salaire</button>
+      <p class="hint">Chaque mois commence le jour du versement. Toutes tes dépenses sont rangées automatiquement dans le bon mois.</p>
+    </div>
+
+    <div class="card">
       <h2>Mois en cours</h2>
       <div class="mois-info" id="mois-info"></div>
-      <button class="btn accent" id="b-nouveau-mois">💰 Nouveau salaire reçu</button>
-      <p class="hint">Les budgets repartent à zéro et les nouvelles dépenses comptent dans le mois suivant. Sans action de ta part, le mois change automatiquement au 1er.</p>
+      <button class="btn" id="b-nouveau-mois">💰 Salaire arrivé à une autre date ?</button>
+      <button class="btn" id="b-aj-reset" style="display:none">↩ Effacer les ajustements manuels</button>
+      <p class="hint">À utiliser seulement si ton salaire arrive plus tôt ou plus tard que prévu : tu ajustes le début du mois suivant.</p>
     </div>
 
     <div class="card">
@@ -520,6 +529,29 @@ body.dark .toast button{color:var(--accent)}
   </div>
 </div>
 
+<!-- Pop-up réglage du salaire -->
+<div class="backdrop" id="cfg-backdrop"></div>
+<div class="dlg" id="cfg" role="dialog" aria-modal="true" aria-labelledby="cfg-titre">
+  <div class="dlg-head">
+    <h2 id="cfg-titre">💰 Ton salaire</h2>
+    <button class="icon-btn" id="cfg-x" aria-label="Fermer" style="width:38px;height:38px;font-size:15px">✕</button>
+  </div>
+  <label for="cfg-jour">Date de versement (jour du mois)</label>
+  <input type="number" id="cfg-jour" class="nums" min="1" max="31" step="1" inputmode="numeric" placeholder="ex. 25">
+  <label>Si c’est un week-end ou un jour férié, le salaire est versé…</label>
+  <div class="seg" id="cfg-regle">
+    <button data-v="avant">Avant</button>
+    <button data-v="apres">Après</button>
+  </div>
+  <div class="dlg-apercu" id="cfg-apercu"></div>
+  <p class="hint">Jours fériés pris en compte : Nouvel An, 1er mars (NE), Vendredi saint, Lundi de Pâques, Ascension, Lundi de Pentecôte, 1er août, Noël et 26 décembre. Un versement à partir du 16 lance le mois suivant (le 25 novembre lance décembre), avant le 16 il lance le mois en cours.</p>
+  <button class="primary" id="cfg-ok" disabled>Enregistrer</button>
+  <div class="dlg-row">
+    <button id="cfg-cancel">Plus tard</button>
+    <button id="cfg-off">Mois civils (1er)</button>
+  </div>
+</div>
+
 <!-- Wizard bilan à l'ouverture -->
 <div class="backdrop" id="wiz-backdrop"></div>
 <div class="wiz" id="wiz" role="dialog" aria-modal="true" aria-label="Bilan du mois">
@@ -568,7 +600,7 @@ var MOTS_CLES = {
 };
 var JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 
-var K = { dep: 'depenses', acc: 'couleurAccent', modeOld: 'modeSombre', theme: 'themeMode', bud: 'budgets', rec: 'recurrentes', exp: 'derniereSauvegardeFichier', rappel: 'rappelReporteJusqua', per: 'periodesMois', bilan: 'bilanMode', bilanVu: 'bilanVuLe', sous: 'reglagesSousOnglet' };
+var K = { dep: 'depenses', acc: 'couleurAccent', modeOld: 'modeSombre', theme: 'themeMode', bud: 'budgets', rec: 'recurrentes', exp: 'derniereSauvegardeFichier', rappel: 'rappelReporteJusqua', per: 'periodesMois', bilan: 'bilanMode', bilanVu: 'bilanVuLe', sous: 'reglagesSousOnglet', cfg: 'salaireConfig', cfgAsk: 'salaireDemande' };
 var SEPT_JOURS = 7 * 24 * 3600 * 1000;
 
 /* ---------- Utilitaires ---------- */
@@ -585,7 +617,7 @@ function fmt(n) { return Number(n).toLocaleString('de-CH', { minimumFractionDigi
 function fmtCHF(n) { return fmt(n) + ' CHF'; }
 function fmtCourt(n) { return n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)); }
 function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
-function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
 function genererId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2); }
 function catInfo(n) { return CATS.filter(function (c) { return c.n === n; })[0] || CATS[CATS.length - 1]; }
 function lire(cle, def) { try { var v = localStorage.getItem(cle); return v == null ? def : JSON.parse(v); } catch (e) { return def; } }
@@ -621,12 +653,40 @@ var recurrentes = lire(K.rec, []); if (!Array.isArray(recurrentes)) recurrentes 
 var periodes = lire(K.per, {});
 if (!periodes || typeof periodes !== 'object' || Array.isArray(periodes)) periodes = {};
 Object.keys(periodes).forEach(function (m) { if (!/^\d{4}-\d{2}$/.test(m) || !/^\d{4}-\d{2}-\d{2}$/.test(String(periodes[m]))) delete periodes[m]; });
-function sauverPer() { ecrire(K.per, periodes); }
-function debutMois(m) { return periodes[m] || (m + '-01'); }
+function sauverPer() { cacheDebut = {}; ecrire(K.per, periodes); }
+
+/* Salaire programmé : jour de versement + règle si week-end / jour férié */
+var salaireCfg = lire(K.cfg, null);
+if (!salaireCfg || !(salaireCfg.jour >= 1 && salaireCfg.jour <= 31) || (salaireCfg.regle !== 'avant' && salaireCfg.regle !== 'apres')) salaireCfg = null;
+var cacheDebut = {}, feriesCache = {};
+function feries(y) {
+  if (feriesCache[y]) return feriesCache[y];
+  var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  var h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, mm = Math.floor((a + 11 * h + 22 * l) / 451);
+  var mois = Math.floor((h + l - 7 * mm + 114) / 31), jour = ((h + l - 7 * mm + 114) % 31) + 1;
+  var paques = y + '-' + pad(mois) + '-' + pad(jour), o = {};
+  o[y + '-01-01'] = 'Nouvel An'; o[y + '-03-01'] = '1er mars'; o[plusJours(paques, -2)] = 'Vendredi saint'; o[plusJours(paques, 1)] = 'Lundi de Pâques';
+  o[plusJours(paques, 39)] = 'Ascension'; o[plusJours(paques, 50)] = 'Lundi de Pentecôte'; o[y + '-08-01'] = 'Fête nationale'; o[y + '-12-25'] = 'Noël'; o[y + '-12-26'] = 'Saint-Étienne';
+  feriesCache[y] = o; return o;
+}
+function raisonNonOuvre(d) {
+  var wd = parseISO(d).getDay();
+  if (wd === 6) return 'un samedi'; if (wd === 0) return 'un dimanche';
+  var f = feries(+d.slice(0, 4))[d];
+  return f ? 'un jour férié (' + f + ')' : null;
+}
+function ajusterOuvre(d, regle) { var pas = regle === 'apres' ? 1 : -1, g = 0; while (raisonNonOuvre(d) && g++ < 10) d = plusJours(d, pas); return d; }
+function salaireTheorique(m, cfg) { var pm = cfg.jour >= 16 ? decalerMois(m, -1) : m; return pm + '-' + pad(Math.min(cfg.jour, joursDansMois(pm))); }
+function debutAuto(m, cfg) { return ajusterOuvre(salaireTheorique(m, cfg), cfg.regle); }
+function debutMois(m) {
+  if (periodes[m]) return periodes[m];
+  if (!salaireCfg) return m + '-01';
+  return cacheDebut[m] || (cacheDebut[m] = debutAuto(m, salaireCfg));
+}
 function longueurMois(m) { return Math.max(1, jourNum(debutMois(decalerMois(m, 1))) - jourNum(debutMois(m))); }
 /* Durée estimée du mois en cours : la fin n'est pas connue tant que le prochain salaire n'est pas arrivé */
 function longueurPrevue(m) {
-  if (periodes[decalerMois(m, 1)]) return longueurMois(m);
+  if (salaireCfg || periodes[decalerMois(m, 1)]) return longueurMois(m);
   return Math.max(joursDansMois(m), jourNum(aujourdhui()) - jourNum(debutMois(m)) + 1);
 }
 function moisDe(dateStr) {
@@ -947,9 +1007,30 @@ function renderRec() {
     return '<div class="row" style="cursor:default"><div class="ico" style="--c:' + c.c + '">' + c.i + '</div><div class="row-main"><div class="row-title">' + esc(r.note) + '</div><div class="row-sub">Le ' + r.jour + ' de chaque mois · ' + esc(r.categorie) + '</div></div><div class="row-amt nums">' + fmt(r.montant) + '</div><button class="rec-del" data-rec="' + esc(r.id) + '" aria-label="Arrêter">✕</button></div>';
   }).join('');
 }
+function apercuSalaire(cfg) {
+  if (!cfg) return '';
+  var auj = aujourdhui(), M = auj.slice(0, 7), g = 0;
+  while (debutAuto(decalerMois(M, 1), cfg) <= auj && g++ < 24) M = decalerMois(M, 1);
+  while (debutAuto(M, cfg) > auj && g++ < 48) M = decalerMois(M, -1);
+  var deb = debutAuto(M, cfg), nM = decalerMois(M, 1), suiv = debutAuto(nM, cfg), theo = salaireTheorique(nM, cfg);
+  var h = '<div>📅 Mois en cours : <b>' + esc(capitaliser(nomMois(M))) + '</b><small>du ' + dateCourte(deb) + ' au ' + dateCourte(plusJours(suiv, -1)) + '</small></div>';
+  h += '<div>💰 Prochain versement : <b>' + esc(JOURS[parseISO(suiv).getDay()]) + ' ' + dateCourte(suiv) + '</b>';
+  if (theo !== suiv) h += '<small>Le ' + dateCourte(theo) + ' tombe ' + esc(raisonNonOuvre(theo)) + ' : versé ' + (cfg.regle === 'apres' ? 'après' : 'avant') + '.</small>';
+  h += '<small>Il lance ' + esc(nomMois(nM)) + '.</small></div>';
+  return h;
+}
+function renderSalCard() {
+  var el = $('#sal-info'), b = $('#b-cfg-sal');
+  if (!salaireCfg) { el.innerHTML = 'Pas encore réglé<br><span>Les mois suivent le calendrier (du 1er à la fin du mois).</span>'; b.textContent = '💰 Régler mon salaire'; }
+  else {
+    el.innerHTML = '💰 Versé le ' + salaireCfg.jour + ' de chaque mois<br><span>Si week-end ou férié : ' + (salaireCfg.regle === 'apres' ? 'après' : 'avant') + '</span>';
+    b.textContent = '✏️ Modifier mon salaire';
+  }
+}
 function renderMoisInfo() {
+  $('#b-aj-reset').style.display = Object.keys(periodes).length ? 'block' : 'none';
   $('#mois-info').innerHTML = '📅 ' + esc(capitaliser(nomMois(moisCourant))) + '<br><span>depuis le ' + dateCourte(debutMois(moisCourant)) + ' · jour ' + jourEcoule(moisCourant) + ' sur ' + longueurPrevue(moisCourant) + '</span>';
-  $('#b-nouveau-mois').textContent = '💰 Nouveau salaire reçu : passer à ' + nomMois(decalerMois(moisCourant, 1));
+  $('#b-nouveau-mois').textContent = '💰 Salaire arrivé à une autre date ?';
 }
 function majStatutDonnees() {
   var ts = Number(localStorage.getItem(K.exp) || 0);
@@ -961,7 +1042,7 @@ function majStatutDonnees() {
 function render() {
   $('#mois-titre').textContent = nomMois(moisAffiche);
   renderHero(); renderCatsHome();
-  renderStats(); renderHisto(); renderMoisInfo();
+  renderStats(); renderHisto(); renderMoisInfo(); renderSalCard();
   majStatutDonnees(); majBanniere();
 }
 
@@ -1294,6 +1375,53 @@ $('#sal-x').onclick = fermerSalaire;
 salBackdrop.onclick = fermerSalaire;
 $('#b-nouveau-mois').onclick = ouvrirSalaire;
 
+/* ---------- Réglage du salaire programmé ---------- */
+var cfgEl = $('#cfg'), cfgBackdrop = $('#cfg-backdrop'), cfgRegle = 'avant';
+function cfgLue() { var j = parseInt($('#cfg-jour').value, 10); return (j >= 1 && j <= 31) ? { jour: j, regle: cfgRegle } : null; }
+function majCfg() {
+  $$('#cfg-regle button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === cfgRegle); });
+  var c = cfgLue(), ap = $('#cfg-apercu'), ok = $('#cfg-ok');
+  if (!c) { ap.innerHTML = 'Entre un jour entre 1 et 31.'; ok.disabled = true; return; }
+  ap.innerHTML = apercuSalaire(c) + '<small>' + depenses.length + ' dépense(s) seront rangées automatiquement dans ces mois.</small>';
+  ok.disabled = false;
+}
+function ouvrirCfg() {
+  $('#cfg-jour').value = salaireCfg ? salaireCfg.jour : 25;
+  cfgRegle = salaireCfg ? salaireCfg.regle : 'avant';
+  $('#cfg-cancel').textContent = salaireCfg ? 'Annuler' : 'Plus tard';
+  $('#cfg-off').style.display = salaireCfg ? 'block' : 'none';
+  $('#cfg-off').parentNode.style.gridTemplateColumns = salaireCfg ? '1fr 1fr' : '1fr';
+  majCfg();
+  cfgEl.classList.add('on'); cfgBackdrop.classList.add('on');
+}
+function fermerCfg() {
+  cfgEl.classList.remove('on'); cfgBackdrop.classList.remove('on');
+  try { localStorage.setItem(K.cfgAsk, '1'); } catch (e) {}
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+function appliquerCfg(nouv, message, annulable) {
+  var avant = salaireCfg;
+  salaireCfg = nouv; ecrire(K.cfg, nouv); cacheDebut = {};
+  majMoisCourant(); moisAffiche = moisCourant; render();
+  toast(message, annulable ? 'Annuler' : null, function () { appliquerCfg(avant, 'Salaire restauré', false); });
+}
+$('#cfg-jour').addEventListener('input', majCfg);
+$$('#cfg-regle button').forEach(function (b) { b.onclick = function () { cfgRegle = b.dataset.v; majCfg(); }; });
+$('#cfg-ok').onclick = function () {
+  var c = cfgLue(); if (!c) return;
+  fermerCfg(); appliquerCfg(c, '💰 Salaire réglé : le ' + c.jour + ' (' + (c.regle === 'apres' ? 'après' : 'avant') + ')', true);
+};
+$('#cfg-off').onclick = function () { fermerCfg(); appliquerCfg(null, 'Mois civils rétablis', true); };
+$('#cfg-cancel').onclick = fermerCfg;
+$('#cfg-x').onclick = fermerCfg;
+cfgBackdrop.onclick = fermerCfg;
+$('#b-cfg-sal').onclick = ouvrirCfg;
+$('#b-aj-reset').onclick = function () {
+  var avant = JSON.parse(JSON.stringify(periodes));
+  periodes = {}; sauverPer(); majMoisCourant(); moisAffiche = moisCourant; render();
+  toast('Ajustements manuels effacés', 'Annuler', function () { periodes = avant; sauverPer(); majMoisCourant(); moisAffiche = moisCourant; render(); });
+};
+
 /* ---------- Bilan à l'ouverture (wizard) ---------- */
 var wiz = $('#wiz'), wizBackdrop = $('#wiz-backdrop'), wizEtape = 0, wizData = null;
 
@@ -1385,7 +1513,7 @@ function etapeRythme(b) {
   }
   return '<div class="wz-kicker">La suite du mois</div><h2 class="wz-title">Ton rythme</h2>' +
     lignes.map(function (x) { return '<div class="wz-line"><span class="e">' + x[0] + '</span><div>' + x[1] + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div></div>'; }).join('') +
-    '<div class="wz-actions"><button id="wz-salaire">💰 Salaire reçu ? Passer au mois suivant</button><button class="sub" id="wz-jamais">Ne plus afficher à l’ouverture</button></div>';
+    '<div class="wz-actions"><button id="wz-salaire">💰 Salaire arrivé à une autre date ?</button><button class="sub" id="wz-jamais">Ne plus afficher à l’ouverture</button></div>';
 }
 
 var wizEtapes = [etapeResume, etapeCats, etapeRythme];
@@ -1434,6 +1562,7 @@ function bilanAuto() {
 document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape') return;
   if (wiz.classList.contains('on')) fermerBilan();
+  else if (cfgEl.classList.contains('on')) fermerCfg();
   else if (sal.classList.contains('on')) fermerSalaire();
   else if (dlg.classList.contains('on')) fermerDlg();
   else fermerSheet();
@@ -1462,12 +1591,12 @@ function telecharger(contenu, nom, mime) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }
 function marquerExport() { try { localStorage.setItem(K.exp, String(Date.now())); } catch (e) {} majStatutDonnees(); majBanniere(); }
-function contenuJSON() { return JSON.stringify({ application: 'Mes dépenses', version: 3, devise: 'CHF', exporteLe: new Date().toISOString(), depenses: depenses, budgets: budgets, recurrentes: recurrentes, periodes: periodes }, null, 2); }
+function contenuJSON() { return JSON.stringify({ application: 'Mes dépenses', version: 3, devise: 'CHF', exporteLe: new Date().toISOString(), depenses: depenses, budgets: budgets, recurrentes: recurrentes, periodes: periodes, salaire: salaireCfg }, null, 2); }
 function csvEsc(v) { var s = String(v == null ? '' : v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function contenuCSV() {
   var l = ['id;date;categorie;note;montant_chf;devise'];
   depenses.forEach(function (d) { l.push([csvEsc(d.id), csvEsc(d.date), csvEsc(d.categorie), csvEsc(d.note), csvEsc(d.montant.toFixed(2)), 'CHF'].join(';')); });
-  return '\uFEFF' + l.join('\n');
+  return '﻿' + l.join('\n');
 }
 function exporterJSON() { telecharger(contenuJSON(), 'depenses-' + aujourdhui() + '.json', 'application/json;charset=utf-8'); marquerExport(); toast('Sauvegarde JSON exportée'); }
 function exporterCSV() { telecharger(contenuCSV(), 'depenses-' + aujourdhui() + '.csv', 'text/csv;charset=utf-8'); marquerExport(); toast('Export CSV téléchargé'); }
@@ -1482,132 +1611,4 @@ $('#b-share').onclick = async function () {
 };
 $('#b-reset').onclick = function () {
   if (!depenses.length) { toast('Rien à effacer'); return; }
-  if (confirm('Effacer définitivement les ' + depenses.length + ' dépenses de cet appareil ? Pense à exporter avant.') && confirm('Dernière confirmation : tout effacer ?')) {
-    depenses = []; reconstruireApprentissage(); sauver(); render(); toast('Données effacées');
-  }
-};
-
-function parserLigneCSV(ligne, sep) {
-  var champs = [], cur = '', q = false;
-  for (var i = 0; i < ligne.length; i++) {
-    var ch = ligne[i];
-    if (q) { if (ch === '"' && ligne[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
-    else if (ch === '"') q = true;
-    else if (ch === sep) { champs.push(cur); cur = ''; }
-    else cur += ch;
-  }
-  champs.push(cur); return champs;
-}
-function normaliserImport(it) {
-  if (!it || typeof it !== 'object') return null;
-  var m = parseFloat(String(it.montant != null ? it.montant : it.montant_chf).replace(',', '.'));
-  var date = String(it.date || '').trim(), note = String(it.note || '').trim();
-  if (isNaN(m) || m <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !note) return null;
-  var o = { id: it.id ? String(it.id) : genererId(), montant: m, date: date, categorie: String(it.categorie || 'Autre').trim() || 'Autre', note: note };
-  if (it.recId) o.recId = String(it.recId);
-  return o;
-}
-function parserCSV(texte) {
-  var lignes = texte.replace(/^\uFEFF/, '').trim().split(/\r?\n/).filter(function (l) { return l.trim(); });
-  if (!lignes.length) return [];
-  var sep = lignes[0].indexOf(';') !== -1 ? ';' : ',';
-  var h = parserLigneCSV(lignes[0], sep).map(function (c) { return c.trim().toLowerCase(); });
-  var aEntete = h.indexOf('montant') !== -1 || h.indexOf('montant_chf') !== -1 || h.indexOf('date') !== -1;
-  var iId = aEntete ? h.indexOf('id') : -1, iD = aEntete ? h.indexOf('date') : 0, iC = aEntete ? h.indexOf('categorie') : 1, iN = aEntete ? h.indexOf('note') : 2;
-  var iM = aEntete ? (h.indexOf('montant_chf') !== -1 ? h.indexOf('montant_chf') : h.indexOf('montant')) : 3;
-  var out = [];
-  for (var i = aEntete ? 1 : 0; i < lignes.length; i++) {
-    var c = parserLigneCSV(lignes[i], sep);
-    var v = normaliserImport({ id: iId >= 0 ? c[iId] : undefined, date: c[iD], categorie: c[iC], note: c[iN], montant: c[iM] });
-    if (v) out.push(v);
-  }
-  return out;
-}
-$('#b-import').onclick = function () { $('#import-input').value = ''; $('#import-input').click(); };
-$('#import-input').addEventListener('change', async function () {
-  var f = this.files && this.files[0]; if (!f) return;
-  try {
-    var txt = await f.text(), cands = [], parsed = null, t = txt.trim();
-    if (/\.json$/i.test(f.name) || t[0] === '{' || t[0] === '[') {
-      parsed = JSON.parse(txt);
-      var brut = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.depenses) ? parsed.depenses : []);
-      cands = brut.map(normaliserImport).filter(Boolean);
-    } else { cands = parserCSV(txt); }
-    if (!cands.length) { toast('Aucune dépense valide dans ce fichier'); return; }
-    var existants = {}; depenses.forEach(function (d) { existants[d.id] = d; });
-    var ajoutes = 0, doublons = 0;
-    cands.forEach(function (c) {
-      var e = existants[c.id];
-      if (e) {
-        if (e.date === c.date && e.montant === c.montant && e.note === c.note && e.categorie === c.categorie) { doublons++; return; }
-        c.id = genererId();
-      }
-      existants[c.id] = c; depenses.push(c); ajoutes++;
-    });
-    if (parsed && !Array.isArray(parsed)) {
-      if (parsed.budgets && typeof parsed.budgets === 'object' && !Object.keys(budgets).length) { budgets = parsed.budgets; sauverBud(); renderBudgetsInputs(); }
-      if (Array.isArray(parsed.recurrentes)) {
-        var ids = {}; recurrentes.forEach(function (r) { ids[r.id] = 1; });
-        parsed.recurrentes.forEach(function (r) { if (r && r.id && !ids[r.id] && r.montant > 0 && r.note && /^\d{4}-\d{2}$/.test(r.depuis || '')) recurrentes.push(r); });
-        sauverRec(); renderRec();
-      }
-      if (parsed.periodes && typeof parsed.periodes === 'object' && !Array.isArray(parsed.periodes) && !Object.keys(periodes).length) {
-        Object.keys(parsed.periodes).forEach(function (m) { if (/^\d{4}-\d{2}$/.test(m) && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.periodes[m]))) periodes[m] = parsed.periodes[m]; });
-        sauverPer(); majMoisCourant();
-      }
-    }
-    reconstruireApprentissage(); sauver();
-    moisAffiche = moisDe(depenses.slice().sort(function (a, b) { return b.date.localeCompare(a.date); })[0].date);
-    render();
-    toast(ajoutes + ' importée(s)' + (doublons ? ', ' + doublons + ' doublon(s) ignoré(s)' : ''));
-  } catch (err) { toast('Fichier illisible : vérifie le format'); }
-});
-
-/* ---------- Rappel de sauvegarde ---------- */
-function majBanniere() {
-  var b = $('#banner');
-  if (!depenses.length) { b.classList.remove('on'); return; }
-  var ts = Number(localStorage.getItem(K.exp) || 0), rep = Number(localStorage.getItem(K.rappel) || 0), now = Date.now();
-  if (now < rep || (ts && now - ts < SEPT_JOURS)) { b.classList.remove('on'); return; }
-  $('#banner-txt').textContent = ts
-    ? '💾 Dernière sauvegarde il y a ' + Math.floor((now - ts) / 86400000) + ' jours. Tes données ne vivent que sur cet appareil.'
-    : '💾 Aucune sauvegarde fichier pour l’instant. Tes ' + depenses.length + ' dépenses ne vivent que sur cet appareil.';
-  b.classList.add('on');
-}
-$('#banner-export').onclick = exporterJSON;
-$('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
-
-/* ---------- Version ---------- */
-var APP_VERSION = '4.0 · 03.12.2026';
-function majVersion() {
-  var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
-  var el = $('#ver-info');
-  el.innerHTML = 'Version ' + esc(APP_VERSION) + '<br><span>Mode : ' + (inst ? 'application installée' : 'navigateur') + ' · <span id="ver-cache">cache : …</span></span>';
-  if (window.caches && caches.keys) caches.keys().then(function (k) { $('#ver-cache').textContent = 'cache : ' + (k.length ? k.join(', ') : 'aucun'); }).catch(function () { $('#ver-cache').textContent = 'cache : indisponible'; });
-  else $('#ver-cache').textContent = 'cache : indisponible';
-}
-$('#b-maj').onclick = async function () {
-  toast('Mise à jour…');
-  try {
-    if (navigator.serviceWorker) { var regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(function (r) { return r.unregister(); })); }
-    if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); }
-  } catch (e) {}
-  location.reload();
-};
-
-/* ---------- Démarrage ---------- */
-reconstruireApprentissage();
-appliquerTheme();
-renderBudgetsInputs();
-renderRec();
-majBilanSeg();
-var sous0 = 'mois'; try { sous0 = localStorage.getItem(K.sous) || 'mois'; } catch (e) {}
-allerSous(sous0);
-majVersion();
-appliquerRecurrentes();
-render();
-bilanAuto();
-})();
-</script>
-</body>
-</html>
+  if (confirm('Effacer définitivement les ' + depenses.length + ' dépenses de ce
