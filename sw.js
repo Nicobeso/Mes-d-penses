@@ -1,11 +1,11 @@
 /* Service worker « Mes dépenses » : réseau d'abord, cache en secours (hors ligne).
    Pense à changer CACHE à chaque nouvelle version. */
-const CACHE = 'depenses-v5';
+const CACHE = 'depenses-v6';
 const FICHIERS = [
   './', './index.html', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png',
-  './icons/maskable-192.png', './icons/maskable-512.png',
-  './icons/apple-touch-icon.png', './icons/favicon-48.png', './icons/icon.svg'
+  './icon-192.png', './icon-512.png',
+  './maskable-192.png', './maskable-512.png',
+  './apple-touch-icon.png', './favicon-48.png', './icon.svg'
 ];
 
 self.addEventListener('install', function (e) {
