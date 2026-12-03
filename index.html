@@ -1729,10 +1729,26 @@ $('#import-input').addEventListener('change', async function () {
 });
 
 /* ---------- Mise à jour : sauvegarde automatique avant ---------- */
-$('#maj-ok').onclick = function () {
-  if (depenses.length) exporterJSON();
-  swRecharge = true;
-  setTimeout(function () { if (swAttente) swAttente.postMessage('SKIP_WAITING'); else location.reload(); }, depenses.length ? 1500 : 100);
+function estIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function appliquerMaj() { swRecharge = true; if (swAttente) swAttente.postMessage('SKIP_WAITING'); else location.reload(); }
+$('#maj-ok').onclick = async function () {
+  if (!depenses.length) { appliquerMaj(); return; }
+  /* iPhone : le téléchargement ouvre une visionneuse → on passe par la feuille de partage (Enregistrer dans Fichiers) */
+  if (estIOS() && navigator.share && navigator.canShare) {
+    var nom = 'depenses-' + aujourdhui() + '.json', txt = contenuJSON();
+    var essais = [new File([txt], nom, { type: 'application/json' }), new File([txt], nom, { type: 'text/plain' })];
+    for (var i = 0; i < essais.length; i++) {
+      try {
+        if (!navigator.canShare({ files: [essais[i]] })) continue;
+        await navigator.share({ files: [essais[i]], title: 'Sauvegarde Mes dépenses' });
+        marquerExport(); appliquerMaj(); return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { toast('Mise à jour annulée : sauvegarde non enregistrée'); return; }
+      }
+    }
+  }
+  exporterJSON();
+  setTimeout(appliquerMaj, 1500);
 };
 $('#maj-plus-tard').onclick = function () { $('#maj-banner').classList.remove('on'); };
 
@@ -1751,7 +1767,7 @@ $('#banner-export').onclick = exporterJSON;
 $('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
 
 /* ---------- Version ---------- */
-var APP_VERSION = '4.4 · 03.12.2026';
+var APP_VERSION = '4.5 · 03.12.2026';
 function majVersion() {
   var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var el = $('#ver-info');
