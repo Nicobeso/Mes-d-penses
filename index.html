@@ -436,6 +436,13 @@ body.dark .toast button{color:var(--accent)}
       <button class="btn danger" id="b-reset">🗑 Tout effacer</button>
       <div class="hint" id="data-statut"></div>
     </div>
+
+    <div class="card">
+      <h2>Version de l’application</h2>
+      <div class="mois-info" id="ver-info"></div>
+      <button class="btn" id="b-maj">🔄 Forcer la mise à jour</button>
+      <p class="hint">Vide le cache de l’application et recharge la dernière version. Tes dépenses ne sont pas touchées.</p>
+    </div>
     </div>
   </section>
 </main>
@@ -1570,6 +1577,24 @@ function majBanniere() {
 $('#banner-export').onclick = exporterJSON;
 $('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
 
+/* ---------- Version ---------- */
+var APP_VERSION = '4.0 · 03.12.2026';
+function majVersion() {
+  var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  var el = $('#ver-info');
+  el.innerHTML = 'Version ' + esc(APP_VERSION) + '<br><span>Mode : ' + (inst ? 'application installée' : 'navigateur') + ' · <span id="ver-cache">cache : …</span></span>';
+  if (window.caches && caches.keys) caches.keys().then(function (k) { $('#ver-cache').textContent = 'cache : ' + (k.length ? k.join(', ') : 'aucun'); }).catch(function () { $('#ver-cache').textContent = 'cache : indisponible'; });
+  else $('#ver-cache').textContent = 'cache : indisponible';
+}
+$('#b-maj').onclick = async function () {
+  toast('Mise à jour…');
+  try {
+    if (navigator.serviceWorker) { var regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(function (r) { return r.unregister(); })); }
+    if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); }
+  } catch (e) {}
+  location.reload();
+};
+
 /* ---------- Démarrage ---------- */
 reconstruireApprentissage();
 appliquerTheme();
@@ -1578,6 +1603,7 @@ renderRec();
 majBilanSeg();
 var sous0 = 'mois'; try { sous0 = localStorage.getItem(K.sous) || 'mois'; } catch (e) {}
 allerSous(sous0);
+majVersion();
 appliquerRecurrentes();
 render();
 bilanAuto();
