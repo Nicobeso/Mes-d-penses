@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" id="meta-theme-color" content="#1e6b38">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dépenses">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Mes dépenses</title>
 <style>
 :root{
@@ -1611,4 +1619,136 @@ $('#b-share').onclick = async function () {
 };
 $('#b-reset').onclick = function () {
   if (!depenses.length) { toast('Rien à effacer'); return; }
-  if (confirm('Effacer définitivement les ' + depenses.length + ' dépenses de ce
+  if (confirm('Effacer définitivement les ' + depenses.length + ' dépenses de cet appareil ? Pense à exporter avant.') && confirm('Dernière confirmation : tout effacer ?')) {
+    depenses = []; reconstruireApprentissage(); sauver(); render(); toast('Données effacées');
+  }
+};
+
+function parserLigneCSV(ligne, sep) {
+  var champs = [], cur = '', q = false;
+  for (var i = 0; i < ligne.length; i++) {
+    var ch = ligne[i];
+    if (q) { if (ch === '"' && ligne[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === sep) { champs.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  champs.push(cur); return champs;
+}
+function normaliserImport(it) {
+  if (!it || typeof it !== 'object') return null;
+  var m = parseFloat(String(it.montant != null ? it.montant : it.montant_chf).replace(',', '.'));
+  var date = String(it.date || '').trim(), note = String(it.note || '').trim();
+  if (isNaN(m) || m <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !note) return null;
+  var o = { id: it.id ? String(it.id) : genererId(), montant: m, date: date, categorie: String(it.categorie || 'Autre').trim() || 'Autre', note: note };
+  if (it.recId) o.recId = String(it.recId);
+  return o;
+}
+function parserCSV(texte) {
+  var lignes = texte.replace(/^﻿/, '').trim().split(/\r?\n/).filter(function (l) { return l.trim(); });
+  if (!lignes.length) return [];
+  var sep = lignes[0].indexOf(';') !== -1 ? ';' : ',';
+  var h = parserLigneCSV(lignes[0], sep).map(function (c) { return c.trim().toLowerCase(); });
+  var aEntete = h.indexOf('montant') !== -1 || h.indexOf('montant_chf') !== -1 || h.indexOf('date') !== -1;
+  var iId = aEntete ? h.indexOf('id') : -1, iD = aEntete ? h.indexOf('date') : 0, iC = aEntete ? h.indexOf('categorie') : 1, iN = aEntete ? h.indexOf('note') : 2;
+  var iM = aEntete ? (h.indexOf('montant_chf') !== -1 ? h.indexOf('montant_chf') : h.indexOf('montant')) : 3;
+  var out = [];
+  for (var i = aEntete ? 1 : 0; i < lignes.length; i++) {
+    var c = parserLigneCSV(lignes[i], sep);
+    var v = normaliserImport({ id: iId >= 0 ? c[iId] : undefined, date: c[iD], categorie: c[iC], note: c[iN], montant: c[iM] });
+    if (v) out.push(v);
+  }
+  return out;
+}
+$('#b-import').onclick = function () { $('#import-input').value = ''; $('#import-input').click(); };
+$('#import-input').addEventListener('change', async function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  try {
+    var txt = await f.text(), cands = [], parsed = null, t = txt.trim();
+    if (/\.json$/i.test(f.name) || t[0] === '{' || t[0] === '[') {
+      parsed = JSON.parse(txt);
+      var brut = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.depenses) ? parsed.depenses : []);
+      cands = brut.map(normaliserImport).filter(Boolean);
+    } else { cands = parserCSV(txt); }
+    if (!cands.length) { toast('Aucune dépense valide dans ce fichier'); return; }
+    var existants = {}; depenses.forEach(function (d) { existants[d.id] = d; });
+    var ajoutes = 0, doublons = 0;
+    cands.forEach(function (c) {
+      var e = existants[c.id];
+      if (e) {
+        if (e.date === c.date && e.montant === c.montant && e.note === c.note && e.categorie === c.categorie) { doublons++; return; }
+        c.id = genererId();
+      }
+      existants[c.id] = c; depenses.push(c); ajoutes++;
+    });
+    if (parsed && !Array.isArray(parsed)) {
+      if (parsed.budgets && typeof parsed.budgets === 'object' && !Object.keys(budgets).length) { budgets = parsed.budgets; sauverBud(); renderBudgetsInputs(); }
+      if (Array.isArray(parsed.recurrentes)) {
+        var ids = {}; recurrentes.forEach(function (r) { ids[r.id] = 1; });
+        parsed.recurrentes.forEach(function (r) { if (r && r.id && !ids[r.id] && r.montant > 0 && r.note && /^\d{4}-\d{2}$/.test(r.depuis || '')) recurrentes.push(r); });
+        sauverRec(); renderRec();
+      }
+      if (parsed.salaire && !salaireCfg && parsed.salaire.jour >= 1 && parsed.salaire.jour <= 31 && (parsed.salaire.regle === 'avant' || parsed.salaire.regle === 'apres')) {
+        salaireCfg = { jour: parseInt(parsed.salaire.jour, 10), regle: parsed.salaire.regle }; ecrire(K.cfg, salaireCfg); cacheDebut = {}; majMoisCourant();
+      }
+      if (parsed.periodes && typeof parsed.periodes === 'object' && !Array.isArray(parsed.periodes) && !Object.keys(periodes).length) {
+        Object.keys(parsed.periodes).forEach(function (m) { if (/^\d{4}-\d{2}$/.test(m) && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.periodes[m]))) periodes[m] = parsed.periodes[m]; });
+        sauverPer(); majMoisCourant();
+      }
+    }
+    reconstruireApprentissage(); sauver();
+    moisAffiche = moisDe(depenses.slice().sort(function (a, b) { return b.date.localeCompare(a.date); })[0].date);
+    render();
+    toast(ajoutes + ' importée(s)' + (doublons ? ', ' + doublons + ' doublon(s) ignoré(s)' : ''));
+  } catch (err) { toast('Fichier illisible : vérifie le format'); }
+});
+
+/* ---------- Rappel de sauvegarde ---------- */
+function majBanniere() {
+  var b = $('#banner');
+  if (!depenses.length) { b.classList.remove('on'); return; }
+  var ts = Number(localStorage.getItem(K.exp) || 0), rep = Number(localStorage.getItem(K.rappel) || 0), now = Date.now();
+  if (now < rep || (ts && now - ts < SEPT_JOURS)) { b.classList.remove('on'); return; }
+  $('#banner-txt').textContent = ts
+    ? '💾 Dernière sauvegarde il y a ' + Math.floor((now - ts) / 86400000) + ' jours. Tes données ne vivent que sur cet appareil.'
+    : '💾 Aucune sauvegarde fichier pour l’instant. Tes ' + depenses.length + ' dépenses ne vivent que sur cet appareil.';
+  b.classList.add('on');
+}
+$('#banner-export').onclick = exporterJSON;
+$('#banner-plus-tard').onclick = function () { try { localStorage.setItem(K.rappel, String(Date.now() + 24 * 3600 * 1000)); } catch (e) {} majBanniere(); };
+
+/* ---------- Version ---------- */
+var APP_VERSION = '4.1 · 03.12.2026';
+function majVersion() {
+  var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  var el = $('#ver-info');
+  el.innerHTML = 'Version ' + esc(APP_VERSION) + '<br><span>Mode : ' + (inst ? 'application installée' : 'navigateur') + ' · <span id="ver-cache">cache : …</span></span>';
+  if (window.caches && caches.keys) caches.keys().then(function (k) { $('#ver-cache').textContent = 'cache : ' + (k.length ? k.join(', ') : 'aucun'); }).catch(function () { $('#ver-cache').textContent = 'cache : indisponible'; });
+  else $('#ver-cache').textContent = 'cache : indisponible';
+}
+$('#b-maj').onclick = async function () {
+  toast('Mise à jour…');
+  try {
+    if (navigator.serviceWorker) { var regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(function (r) { return r.unregister(); })); }
+    if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); }
+  } catch (e) {}
+  location.reload();
+};
+
+/* ---------- Démarrage ---------- */
+reconstruireApprentissage();
+appliquerTheme();
+renderBudgetsInputs();
+renderRec();
+majBilanSeg();
+var sous0 = 'mois'; try { sous0 = localStorage.getItem(K.sous) || 'mois'; } catch (e) {}
+allerSous(sous0);
+majVersion();
+appliquerRecurrentes();
+render();
+if (!salaireCfg && !localStorage.getItem(K.cfgAsk)) setTimeout(ouvrirCfg, 500);
+else bilanAuto();
+})();
+</script>
+</body>
+</html>
