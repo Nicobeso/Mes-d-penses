@@ -156,6 +156,14 @@ input[type=color]{width:38px;height:32px;padding:2px;border-radius:9px;border:1p
 .mois-info{background:var(--accent-badge-bg);color:var(--accent-badge-text);border-radius:14px;padding:12px 14px;font-weight:800;font-size:15px;line-height:1.5}
 .mois-info span{font-weight:600;font-size:13px}
 
+/* Sous-onglets des réglages */
+.subtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface-muted);border-radius:16px;padding:4px;margin-top:6px}
+.subtabs button{border:none;background:none;color:var(--text-muted);border-radius:12px;padding:8px 2px;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+.subtabs button span{font-size:18px;line-height:1}
+.subtabs button.on{background:var(--surface);color:var(--accent);box-shadow:var(--shadow)}
+.sub{display:none}
+.sub.active{display:block;animation:fade .2s ease}
+
 /* Tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
 .tabbar-in{max-width:640px;margin:0 auto;height:var(--tabbar-h);display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:center}
@@ -352,6 +360,14 @@ body.dark .toast button{color:var(--accent)}
 
   <!-- RÉGLAGES -->
   <section class="tab" id="tab-reglages">
+    <div class="subtabs" id="subtabs" role="tablist">
+      <button data-sub="mois" class="on"><span>📅</span>Mois</button>
+      <button data-sub="budgets"><span>🎯</span>Budgets</button>
+      <button data-sub="affichage"><span>🎨</span>Apparence</button>
+      <button data-sub="donnees"><span>💾</span>Données</button>
+    </div>
+
+    <div class="sub active" data-sub="mois">
     <div class="card">
       <h2>Mois en cours</h2>
       <div class="mois-info" id="mois-info"></div>
@@ -370,6 +386,9 @@ body.dark .toast button{color:var(--accent)}
       <p class="hint">Compare tes dépenses du mois en cours à celles du mois précédent à la même date.</p>
     </div>
 
+    </div>
+
+    <div class="sub" data-sub="affichage">
     <div class="card">
       <h2>Apparence</h2>
       <div class="seg" id="theme-seg">
@@ -388,6 +407,9 @@ body.dark .toast button{color:var(--accent)}
       </div>
     </div>
 
+    </div>
+
+    <div class="sub" data-sub="budgets">
     <div class="card">
       <h2>Budgets mensuels</h2>
       <div class="set-row"><b>Budget global</b><input type="number" id="b-global" data-b="global" min="0" step="10" inputmode="decimal" placeholder="—"></div>
@@ -401,6 +423,9 @@ body.dark .toast button{color:var(--accent)}
       <p class="hint">Pour en créer une : ajoute une dépense (bouton +) et coche « Répéter chaque mois ».</p>
     </div>
 
+    </div>
+
+    <div class="sub" data-sub="donnees">
     <div class="card">
       <h2>Données</h2>
       <button class="btn accent" id="b-json">⬇ Exporter (JSON, complet)</button>
@@ -410,6 +435,7 @@ body.dark .toast button{color:var(--accent)}
       <input type="file" id="import-input" accept=".json,.csv,application/json,text/csv" style="display:none">
       <button class="btn danger" id="b-reset">🗑 Tout effacer</button>
       <div class="hint" id="data-statut"></div>
+    </div>
     </div>
   </section>
 </main>
@@ -535,7 +561,7 @@ var MOTS_CLES = {
 };
 var JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 
-var K = { dep: 'depenses', acc: 'couleurAccent', modeOld: 'modeSombre', theme: 'themeMode', bud: 'budgets', rec: 'recurrentes', exp: 'derniereSauvegardeFichier', rappel: 'rappelReporteJusqua', per: 'periodesMois', bilan: 'bilanMode', bilanVu: 'bilanVuLe' };
+var K = { dep: 'depenses', acc: 'couleurAccent', modeOld: 'modeSombre', theme: 'themeMode', bud: 'budgets', rec: 'recurrentes', exp: 'derniereSauvegardeFichier', rappel: 'rappelReporteJusqua', per: 'periodesMois', bilan: 'bilanMode', bilanVu: 'bilanVuLe', sous: 'reglagesSousOnglet' };
 var SEPT_JOURS = 7 * 24 * 3600 * 1000;
 
 /* ---------- Utilitaires ---------- */
@@ -940,6 +966,16 @@ function allerOnglet(nom) {
   window.scrollTo({ top: 0 });
 }
 $$('.tabbar .t').forEach(function (b) { b.onclick = function () { allerOnglet(b.dataset.tab); }; });
+
+/* Sous-onglets des réglages */
+function allerSous(nom) {
+  if (!$('.sub[data-sub="' + nom + '"]')) nom = 'mois';
+  $$('#subtabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.sub === nom); });
+  $$('.sub').forEach(function (s) { s.classList.toggle('active', s.dataset.sub === nom); });
+  try { localStorage.setItem(K.sous, nom); } catch (e) {}
+  window.scrollTo({ top: 0 });
+}
+$$('#subtabs button').forEach(function (b) { b.onclick = function () { allerSous(b.dataset.sub); }; });
 $('#mois-prec').onclick = function () { moisAffiche = decalerMois(moisAffiche, -1); render(); };
 $('#mois-suiv').onclick = function () { moisAffiche = decalerMois(moisAffiche, 1); render(); };
 $('#mois-titre').onclick = function () { moisAffiche = moisCourant; render(); };
@@ -1540,10 +1576,12 @@ appliquerTheme();
 renderBudgetsInputs();
 renderRec();
 majBilanSeg();
+var sous0 = 'mois'; try { sous0 = localStorage.getItem(K.sous) || 'mois'; } catch (e) {}
+allerSous(sous0);
 appliquerRecurrentes();
 render();
 bilanAuto();
-})(); 
+})();
 </script>
 </body>
 </html>
