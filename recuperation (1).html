@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Récupération des données</title>
+<style>
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px;background:#eef2f0;color:#16201a;line-height:1.45}
+.c{max-width:640px;margin:0 auto}h1{font-size:21px;margin:6px 0 12px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-top:12px;box-shadow:0 3px 14px rgba(0,0,0,.07)}
+button{width:100%;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;margin-top:10px;background:#1e6b38;color:#fff}
+button.alt{background:#e4eae6;color:#16201a}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{text-align:left;padding:5px 4px;border-bottom:1px solid #ecf0ed;vertical-align:top;word-break:break-all}
+.ok{color:#1e6b38;font-weight:700}.warn{color:#c62828;font-weight:700}small{color:#5d6c63}
+</style></head><body><div class="c">
+<h1>🛟 Récupération des données</h1>
+<div class="card"><small>Cette page lit uniquement ce qui est stocké sur cet appareil pour cette adresse. Rien n'est envoyé ni modifié.</small></div>
+<div id="res" class="card">Analyse…</div>
+<div id="act"></div>
+<div id="cles" class="card"></div>
+</div>
+<script>
+(async function(){
+function esc(t){var d=document.createElement('div');d.textContent=String(t);return d.innerHTML}
+var brut={},trouvees=[],vus={},infos=[];
+try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);brut[k]=localStorage.getItem(k)}}catch(e){}
+function parcours(v,chemin,prof){
+  prof=prof||0;if(prof>8)return;
+  if(Array.isArray(v)){v.forEach(function(x){parcours(x,chemin,prof+1)});return}
+  if(v&&typeof v==='object'){
+    var m=parseFloat(v.montant!=null?v.montant:v.amount);
+    if(!isNaN(m)&&m>0&&/^\d{4}-\d{2}-\d{2}/.test(String(v.date||''))){
+      var o={montant:m,date:String(v.date).slice(0,10),categorie:v.categorie||v.category||'Autre',note:String(v.note||v.libelle||v.label||'').trim()||'Divers'};
+      if(v.id)o.id=String(v.id);if(v.recId)o.recId=String(v.recId);
+      var cle=(o.id||'')+'|'+o.date+'|'+o.montant+'|'+o.note;
+      if(!vus[cle]){vus[cle]=1;if(!o.id)o.id='rec-'+Math.random().toString(16).slice(2)+Date.now();trouvees.push(o)}
+      return}
+    Object.keys(v).forEach(function(k){parcours(v[k],chemin,prof+1)})
+  }
+}
+Object.keys(brut).forEach(function(k){var v;try{v=JSON.parse(brut[k])}catch(e){return}parcours(v,'ls:'+k)});
+infos.push(['localStorage',Object.keys(brut).length+' entrée(s)']);
+/* IndexedDB */
+try{
+  if(indexedDB.databases){
+    var dbs=await indexedDB.databases();
+    infos.push(['IndexedDB',dbs.length+' base(s) : '+dbs.map(function(d){return d.name}).join(', ')]);
+    for(var d=0;d<dbs.length;d++){
+      await new Promise(function(ok){
+        var rq=indexedDB.open(dbs[d].name);
+        rq.onerror=function(){infos.push(['IDB '+dbs[d].name,'illisible']);ok()};
+        rq.onsuccess=function(){
+          var db=rq.result,stores=Array.prototype.slice.call(db.objectStoreNames);
+          if(!stores.length){db.close();ok();return}
+          var tx=db.transaction(stores,'readonly'),n=0;
+          stores.forEach(function(st){
+            var g=tx.objectStore(st).getAll();
+            g.onsuccess=function(){infos.push(['IDB '+db.name+' / '+st,g.result.length+' enregistrement(s)']);g.result.forEach(function(r){parcours(r,'idb:'+db.name+'/'+st)})};
+          });
+          tx.oncomplete=function(){db.close();ok()};tx.onerror=function(){db.close();ok()};
+        };
+      });
+    }
+  }else infos.push(['IndexedDB','non listable sur ce navigateur']);
+}catch(e){infos.push(['IndexedDB','erreur : '+e.message])}
+/* Caches */
+try{
+  if(window.caches){var cn=await caches.keys();infos.push(['Caches',cn.length?cn.join(', '):'aucun']);}
+}catch(e){}
+try{if(navigator.storage&&navigator.storage.estimate){var es=await navigator.storage.estimate();infos.push(['Espace utilisé',Math.round((es.usage||0)/1024)+' Ko'])}}catch(e){}
+infos.push(['Adresse',location.origin+location.pathname]);
+trouvees.sort(function(a,b){return a.date<b.date?-1:1});
+var res=document.getElementById('res'),act=document.getElementById('act');
+if(!trouvees.length){res.innerHTML='<span class="warn">Aucune dépense trouvée à cette adresse.</span>'}
+else{
+  var mois={};trouvees.forEach(function(d){var m=d.date.slice(0,7);mois[m]=(mois[m]||0)+1});
+  res.innerHTML='<span class="ok">'+trouvees.length+' dépense(s) retrouvée(s)</span><br>du '+trouvees[0].date+' au '+trouvees[trouvees.length-1].date+'<br><small>'+Object.keys(mois).sort().map(function(m){return m+' : '+mois[m]}).join(' · ')+'</small>';
+  act.innerHTML='<button id="b1">⬇ Télécharger mes dépenses (à importer dans l\'appli)</button><button id="b2" class="alt">⬇ Télécharger la copie brute (secours)</button>';
+}
+function dl(txt,nom){var u=URL.createObjectURL(new Blob([txt],{type:'application/json'}));var a=document.createElement('a');a.href=u;a.download=nom;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},1500)}
+var b1=document.getElementById('b1'),b2=document.getElementById('b2');
+if(b1)b1.onclick=function(){dl(JSON.stringify({application:'Mes dépenses',version:3,devise:'CHF',exporteLe:new Date().toISOString(),depenses:trouvees,budgets:{},recurrentes:[]},null,2),'depenses-recuperees.json')};
+if(b2)b2.onclick=function(){dl(JSON.stringify(brut,null,2),'copie-brute.json')};
+if(!b2){act.innerHTML='<button id="b2" class="alt">⬇ Télécharger la copie brute (à m\'envoyer)</button>';document.getElementById('b2').onclick=function(){dl(JSON.stringify(brut,null,2),'copie-brute.json')}}
+var ks=Object.keys(brut);
+document.getElementById('cles').innerHTML='<b>Diagnostic</b><table>'+infos.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>'}).join('')+'</table><br><b>Clés localStorage</b><table><tr><th>Clé</th><th>Taille</th></tr>'+ks.map(function(k){return '<tr><td>'+esc(k)+'</td><td>'+brut[k].length+' car.</td></tr>'}).join('')+'</table>';
+})();
+</script></body></html>
