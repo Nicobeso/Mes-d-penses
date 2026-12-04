@@ -1,4 +1,4 @@
-# Pilote 2.6 : Mes dépenses + voiture
+# Pilote 2.7 : Mes dépenses + voiture
 
 Une seule appli, basée sur Mes dépenses 4.6. Le Cockpit devient la **vue voiture**.
 
@@ -21,4 +21,4 @@ L'ancien stockage du Cockpit n'est jamais modifié. Une copie complète est fait
 ## Mise en ligne
 Remplace les fichiers du dépôt par ceux du zip (tout à la racine).
 Les fichiers `depenses.html`, `cockpit.html`, `depenses-192.png` et `cockpit-192.png` de la version 1 ne servent plus : tu peux les supprimer.
-À chaque nouvelle version : changer `CACHE` dans `sw.js` et `APP_VERSION` dans `index.html`.
+À chaque nouvelle version : changer `CACHE` dans `sw.js`, `APP_VERSION` et `VERSION_NUM` dans `index.html`, et ajouter une entrée en tête de `JOURNAL`.

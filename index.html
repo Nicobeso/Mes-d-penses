@@ -415,6 +415,17 @@ body.dark{--danger-soft:#6b3030}
 #vue-tout,#vue-voiture,.tab{will-change:transform}
 body{overflow-x:hidden}
 #cmp-voit{cursor:pointer}
+/* ---------- Nouveautés ---------- */
+#nv-backdrop{z-index:120}
+.nv-dlg{max-height:86vh;overflow-y:auto}
+.nv-tete{display:flex;justify-content:space-between;align-items:baseline;padding:12px 2px 4px;border-bottom:1px solid var(--border-light);font-size:13px;font-weight:800;color:var(--accent)}
+.nv-tete b{color:var(--text-muted);font-weight:700;font-size:12px}
+.nv-item{display:flex;gap:10px;padding:8px 0;font-size:14px;line-height:1.4}
+.nv-item b{display:block}
+.nv-item small{display:block;color:var(--text-muted);font-weight:500;font-size:13px;margin-top:1px}
+.nv-ok{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;margin-top:1px}
+.nv-anciens{margin-top:12px;border:1px solid var(--border-light);border-radius:14px;padding:10px 12px}
+.nv-anciens summary{font-weight:800;font-size:14px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -674,6 +685,7 @@ body{overflow-x:hidden}
     <div class="card">
       <h2>Version de l’application</h2>
       <div class="mois-info" id="ver-info"></div>
+      <button class="btn" id="b-histo-maj">📜 Historique des mises à jour</button>
       <button class="btn" id="b-maj">🔄 Forcer la mise à jour</button>
       <p class="hint">Vide le cache de l’application et recharge la dernière version. Tes dépenses ne sont pas touchées.</p>
     </div>
@@ -843,6 +855,17 @@ body{overflow-x:hidden}
   <div class="dlg-apercu" id="vi-sum" style="text-align:left;color:var(--text)"></div>
   <div class="imp-wrap"><table class="imp-table"><thead><tr><th></th><th>Date</th><th>Lieu</th><th>kWh</th><th>CHF</th></tr></thead><tbody id="vi-tb"></tbody></table></div>
   <button class="primary" id="vi-go">Importer</button>
+</div>
+
+<!-- Nouveautés / historique des mises à jour -->
+<div class="backdrop" id="nv-backdrop"></div>
+<div class="dlg nv-dlg" id="nv" role="dialog" aria-modal="true" aria-labelledby="nv-t">
+  <div class="dlg-head">
+    <h2 id="nv-t">✨ Nouveautés</h2>
+    <button class="icon-btn" id="nv-x" aria-label="Fermer" style="width:38px;height:38px;font-size:15px">✕</button>
+  </div>
+  <div id="nv-corps"></div>
+  <button class="primary" id="nv-ok">Compris</button>
 </div>
 
 <!-- Page Économies : électrique vs essence -->
@@ -2062,7 +2085,7 @@ $('#b-sug-all').onclick = function () {
 };
 
 /* ---------- Version ---------- */
-var APP_VERSION = 'Pilote 2.6 · 04.12.2026';
+var APP_VERSION = 'Pilote 2.7 · 04.12.2026';
 function majVersion() {
   var inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var el = $('#ver-info');
@@ -3021,6 +3044,70 @@ async function convertirImport(p) {
   return p;
 }
 
+/* =====================================================================
+   NOUVEAUTÉS & HISTORIQUE DES MISES À JOUR
+   ===================================================================== */
+var VERSION_NUM = '2.7', CLE_VU = 'piloteVersionVue';
+var JOURNAL = [
+  { v: '2.7', d: '4 déc. 2026', t: [
+    ['Historique des mises à jour', 'De retour dans Réglages › Données, avec celles du Cockpit et de Mes dépenses. Les nouveautés s’affichent une fois après chaque mise à jour.']] },
+  { v: '2.6', d: '4 déc. 2026', t: [
+    ['Comparatif partout', 'La carte « Électrique ou essence ? » est sur l’accueil Tout et sur l’accueil Véhicule.'],
+    ['Bilan simplifié', 'Un appui passe à l’étape suivante et ferme à la dernière ; glisser vers la droite revient en arrière. Pour la voiture, seule l’énergie est comparée.'],
+    ['Bascules fluides', 'L’écran suit le doigt quand tu glisses entre Tout et Véhicule ou entre les mois.']] },
+  { v: '2.5', d: '4 déc. 2026', t: [['Nouveau logo', 'Le portefeuille vert avec sa pièce dorée.']] },
+  { v: '2.4', d: '4 déc. 2026', t: [['Icônes véhicule', 'Dans « Où part ton argent » : ⚡ recharge, 🛡️ assurance, 🔧 entretien…']] },
+  { v: '2.3', d: '4 déc. 2026', t: [
+    ['Stats › Véhicule', 'Où va l’argent par station, courbe du prix au kWh et classement des stations, comme dans le Cockpit.'],
+    ['Page Économies', 'Gain ou perte face à l’essence mois par mois, cumul, seuil de rentabilité et tableau détaillé.']] },
+  { v: '2.2', d: '4 déc. 2026', t: [['Glisser', 'Glisse pour passer de Tout à Véhicule, ou sur le mois affiché pour changer de mois.']] },
+  { v: '2.1', d: '4 déc. 2026', t: [['Vue voiture désactivée', 'Les frais du véhicule s’affichent dans Transport, sans être modifiés.']] },
+  { v: '2.0', d: '4 déc. 2026', t: [
+    ['Une seule appli', 'Le Cockpit rejoint Mes dépenses : catégorie 🚗 Véhicule, saisie en kWh et CHF/kWh, vue Véhicule avec compteur, comparatif électrique / essence.'],
+    ['Intégration sans perte', 'Les entrées du Cockpit sont reprises, les doublons validés à la main, l’ancien stockage gardé intact.'],
+    ['Copies automatiques', 'Une copie complète chaque jour et avant chaque opération sensible, avec retour en arrière.']] },
+  { v: '1.0', d: '4 déc. 2026', t: [['Pilote', 'Premier regroupement des deux applis avec un accueil commun.']] }
+];
+var JOURNAL_ANCIENS = [
+  { titre: 'Model Y Cockpit', l: [
+    { v: '14.2.0', d: '3 déc. 2026', t: [['Stats : recharges seulement', 'Les cartes du haut ne comptaient que les recharges, sauf avec « Répartir ».']] },
+    { v: '14.1.0', d: '3 déc. 2026', t: [['Mise à jour avec sauvegarde', 'Bandeau proposant de sauvegarder avant de mettre à jour.'], ['Nouvelle icône', 'Le logo rouge de l’en-tête.']] },
+    { v: '14.0.0', d: '3 déc. 2026', t: [['Compteur parlant', 'Comparaison avec le mois dernier à la même date.'], ['Choix du mois dans Stats', 'Flèches ou liste.'], ['Version et nouveautés', 'Numéro de version visible et nouveautés après mise à jour.']] },
+    { v: '13.0.0', d: '29 nov. 2026', t: [['Électrique ou thermique', 'Unités et comparatif adaptés.'], ['Stats enrichies', 'Détail par station, Supercharger / Divers, assurances réparties.'], ['Réglages en onglets', 'Véhicule, Apparence, Importer, Sauvegarde, Partager.']] }
+  ] },
+  { titre: 'Mes dépenses', l: [
+    { v: '4.6', d: '3 déc. 2026', t: [['Suggestions de budget', 'Réaliste ou ambitieux, basées sur les mois précédents.']] },
+    { v: '4.x', d: 'déc. 2026', t: [['Mois au salaire', 'Les mois commencent au versement du salaire (week-ends et jours fériés gérés).'], ['Bilan à l’ouverture', 'Comparaison avec le mois précédent à la même date.'], ['Réglages en sous-onglets', 'Mois, Budgets, Apparence, Données.'], ['Dictée', 'Pop-up pour valider ou recommencer.']] }
+  ] }
+];
+function htmlVersions(liste, toutes) {
+  return liste.map(function (c) {
+    return (toutes || liste.length > 1 ? '<div class="nv-tete"><span>Version ' + esc(c.v) + '</span><b>' + esc(c.d) + '</b></div>' : '') +
+      c.t.map(function (t) { return '<div class="nv-item"><span class="nv-ok">✓</span><div><b>' + esc(t[0]) + '</b><small>' + esc(t[1]) + '</small></div></div>'; }).join('');
+  }).join('');
+}
+function vNum(v) { return String(v).split('.').map(Number); }
+function plusRecente(a, b) { var x = vNum(a), y = vNum(b); for (var i = 0; i < 3; i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; }
+function ouvrirNouveautes(vu, tout) {
+  var liste = tout ? JOURNAL : JOURNAL.filter(function (c) { return !vu || plusRecente(c.v, vu); });
+  if (!liste.length) liste = JOURNAL.slice(0, 1);
+  if (!tout && !vu) liste = JOURNAL.slice(0, 1);
+  $('#nv-t').textContent = tout ? '📜 Historique des mises à jour' : '✨ Nouveautés de la version ' + liste[0].v;
+  var h = '<p class="hint" style="margin-top:0">' + (tout ? 'Version actuelle : Pilote ' + VERSION_NUM : 'Mise à jour installée') + '</p>' + htmlVersions(liste, tout);
+  if (tout) h += JOURNAL_ANCIENS.map(function (a) { return '<details class="nv-anciens"><summary>Avant Pilote : ' + esc(a.titre) + '</summary>' + htmlVersions(a.l, true) + '</details>'; }).join('');
+  $('#nv-corps').innerHTML = h;
+  $('#nv').classList.add('on'); $('#nv-backdrop').classList.add('on');
+}
+function fermerNouveautes() { $('#nv').classList.remove('on'); $('#nv-backdrop').classList.remove('on'); }
+$('#nv-ok').onclick = fermerNouveautes; $('#nv-x').onclick = fermerNouveautes; $('#nv-backdrop').onclick = fermerNouveautes;
+$('#b-histo-maj').onclick = function () { ouvrirNouveautes(null, true); };
+function nouveautesAuto() {
+  var vu = null; try { vu = localStorage.getItem(CLE_VU); localStorage.setItem(CLE_VU, VERSION_NUM); } catch (e) {}
+  if (vu === VERSION_NUM) return false;
+  if (!depenses.length && !vu) return false;
+  setTimeout(function () { ouvrirNouveautes(vu, false); }, 600); return true;
+}
+
 /* ---------- Démarrage ---------- */
 reprendreReglagesCockpit();
 reconstruireApprentissage();
@@ -3035,6 +3122,7 @@ majVersion();
 appliquerRecurrentes();
 render();
 if (migrationAuto()) { /* l'intégration du Cockpit passe avant le reste */ }
+else if (nouveautesAuto()) { /* nouveautés après une mise à jour */ }
 else if (!salaireCfg && !localStorage.getItem(K.cfgAsk)) setTimeout(ouvrirCfg, 500);
 else bilanAuto();
 setTimeout(instantaneQuotidien, 800);
