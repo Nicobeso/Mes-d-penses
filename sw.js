@@ -1,7 +1,7 @@
-/* Service worker « Pilote » : réseau d'abord, cache en secours (hors ligne).
+/* Service worker « Pilote » : réseau d'abord (toujours revalidé auprès de GitHub), cache en secours (hors ligne).
    Ne touche qu'à ses propres caches (« pilote-… ») : les anciennes applis du même compte GitHub ne sont pas dérangées.
    À chaque nouvelle version : changer CACHE ici et APP_VERSION dans index.html. */
-const CACHE = 'pilote-v10';
+const CACHE = 'pilote-v11';
 const FICHIERS = [
   './', './index.html', './manifest.webmanifest', './icon.svg',
   './icon-192.png', './icon-512.png', './maskable-192.png', './maskable-512.png', './apple-touch-icon.png', './favicon-48.png',
@@ -21,7 +21,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(function (rep) {
+    fetch(e.request, { cache: 'no-cache' }).then(function (rep) {
       if (rep && rep.ok) { var copie = rep.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copie); }); }
       return rep;
     }).catch(function () {
